@@ -3,14 +3,17 @@ import javax.swing.border.*;
 import javax.swing.table.*;
 import java.awt.*;
 import java.awt.event.*;
-import java.sql.Connection;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.List;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import java.util.regex.Pattern;
 
 public class EmployeeManagementUI extends JFrame {
+    private static final Logger LOGGER = Logger.getLogger(EmployeeManagementUI.class.getName());
+
     private JTable table;
     private EmployeeTableModel tableModel;
     private JTextField searchNameField;
@@ -26,10 +29,8 @@ public class EmployeeManagementUI extends JFrame {
     private JComboBox<String> sortFieldCombo;
     private JComboBox<String> sortOrderCombo;
     private JLabel statusLabel;
-    private JPanel statusPanel;
 
-    private EmployeeDAO employeeDAO;
-    private Connection connection;
+    private final EmployeeDAO employeeDAO;
 
     private static final String[] GENDER_OPTIONS = {"", "男", "女"};
     private static final String[] EDUCATION_OPTIONS = {"", "初中", "高中", "中专", "大专", "本科", "硕士", "博士"};
@@ -41,7 +42,6 @@ public class EmployeeManagementUI extends JFrame {
     private static final Color SECONDARY_COLOR = new Color(108, 117, 125);
     private static final Color SUCCESS_COLOR = new Color(40, 167, 69);
     private static final Color DANGER_COLOR = new Color(220, 53, 69);
-    private static final Color WARNING_COLOR = new Color(255, 193, 7);
     private static final Color BG_LIGHT = new Color(245, 247, 250);
     private static final Color BG_WHITE = Color.WHITE;
     private static final Color BORDER_COLOR = new Color(222, 226, 230);
@@ -49,19 +49,26 @@ public class EmployeeManagementUI extends JFrame {
     private static final Color TEXT_SECONDARY = new Color(108, 117, 125);
 
     public EmployeeManagementUI() {
+        employeeDAO = new EmployeeDAO();
         initializeDatabase();
         setupUI();
         loadEmployees();
     }
 
     private void initializeDatabase() {
-        DBUtil.initializeDatabase();
-        connection = null;
         try {
-            connection = DBUtil.getConnection();
-            employeeDAO = new EmployeeDAO(connection);
-        } catch (Exception e) {
-            JOptionPane.showMessageDialog(this, "数据库连接失败: " + e.getMessage(), "错误", JOptionPane.ERROR_MESSAGE);
+            DBUtil.initializeDatabase();
+            LOGGER.info("数据库初始化完成");
+        } catch (RuntimeException e) {
+            LOGGER.log(Level.SEVERE, "数据库初始化失败", e);
+            JOptionPane.showMessageDialog(this,
+                    "<html><div style='padding:5px;font-size:13px;'>" +
+                    "<b>数据库初始化失败！</b><br><br>" +
+                    "错误信息: " + e.getMessage() + "<br>" +
+                    "请检查: SQLite JDBC 驱动是否已正确放置在 lib 目录中" +
+                    "</div></html>",
+                    "致命错误",
+                    JOptionPane.ERROR_MESSAGE);
             System.exit(1);
         }
     }
@@ -81,22 +88,29 @@ public class EmployeeManagementUI extends JFrame {
             UIManager.put("OptionPane.messageFont", new Font("Microsoft YaHei", Font.PLAIN, 13));
             UIManager.put("OptionPane.buttonFont", new Font("Microsoft YaHei", Font.PLAIN, 13));
         } catch (Exception e) {
-            e.printStackTrace();
+            LOGGER.log(Level.WARNING, "无法设置系统外观", e);
         }
 
         setTitle("职工管理系统 v1.0");
         setMinimumSize(new Dimension(1100, 700));
         setSize(1280, 800);
-        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
         setLocationRelativeTo(null);
         setLayout(new BorderLayout(0, 0));
         getContentPane().setBackground(BG_LIGHT);
+
+        addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowClosing(WindowEvent e) {
+                handleWindowClosing();
+            }
+        });
 
         JPanel headerPanel = createHeaderPanel();
         JPanel toolBarPanel = createToolBarPanel();
         JPanel searchPanel = createSearchPanel();
         JPanel centerPanel = createCenterPanel();
-        statusPanel = createStatusPanel();
+        JPanel statusPanel = createStatusPanel();
 
         JPanel contentPanel = new JPanel(new BorderLayout(0, 0));
         contentPanel.setBorder(new EmptyBorder(15, 20, 15, 20));
@@ -115,6 +129,20 @@ public class EmployeeManagementUI extends JFrame {
 
         add(headerPanel, BorderLayout.NORTH);
         add(contentPanel, BorderLayout.CENTER);
+    }
+
+    private void handleWindowClosing() {
+        int option = JOptionPane.showConfirmDialog(this,
+                "确定要退出职工管理系统吗？",
+                "确认退出",
+                JOptionPane.YES_NO_OPTION,
+                JOptionPane.QUESTION_MESSAGE);
+
+        if (option == JOptionPane.YES_OPTION) {
+            LOGGER.info("职工管理系统正常退出");
+            dispose();
+            System.exit(0);
+        }
     }
 
     private JPanel createHeaderPanel() {
@@ -533,8 +561,9 @@ public class EmployeeManagementUI extends JFrame {
             List<Employee> employees = employeeDAO.findAllSortedByName();
             tableModel.setEmployees(employees);
             updateStatus("就绪 | 共 " + employees.size() + " 条记录");
-        } catch (Exception e) {
-            JOptionPane.showMessageDialog(this, "加载数据失败: " + e.getMessage(), "错误", JOptionPane.ERROR_MESSAGE);
+        } catch (DataAccessException e) {
+            LOGGER.log(Level.SEVERE, "加载职工数据失败", e);
+            showDataAccessError("加载数据失败", e);
             updateStatus("数据加载失败");
         }
     }
@@ -555,8 +584,9 @@ public class EmployeeManagementUI extends JFrame {
             List<Employee> employees = employeeDAO.search(name, gender, education, position);
             tableModel.setEmployees(employees);
             updateStatus("查询结果 | 共 " + employees.size() + " 条记录");
-        } catch (Exception e) {
-            JOptionPane.showMessageDialog(this, "查询失败: " + e.getMessage(), "错误", JOptionPane.ERROR_MESSAGE);
+        } catch (DataAccessException e) {
+            LOGGER.log(Level.SEVERE, "查询职工数据失败", e);
+            showDataAccessError("查询失败", e);
             updateStatus("查询失败");
         }
     }
@@ -578,8 +608,9 @@ public class EmployeeManagementUI extends JFrame {
             List<Employee> employees = employeeDAO.findAllSorted(field, ascending);
             tableModel.setEmployees(employees);
             updateStatus("已按" + SORT_FIELD_NAMES[fieldIndex] + (ascending ? "升序" : "降序") + "排列 | 共 " + employees.size() + " 条记录");
-        } catch (Exception e) {
-            JOptionPane.showMessageDialog(this, "排序失败: " + e.getMessage(), "错误", JOptionPane.ERROR_MESSAGE);
+        } catch (DataAccessException e) {
+            LOGGER.log(Level.SEVERE, "排序职工数据失败", e);
+            showDataAccessError("排序失败", e);
         }
     }
 
@@ -593,13 +624,15 @@ public class EmployeeManagementUI extends JFrame {
             if (employee != null) {
                 try {
                     if (employeeDAO.insert(employee)) {
+                        LOGGER.info("新增职工成功，ID: " + employee.getId() + "，姓名: " + employee.getName());
                         showSuccessMessage("新增职工信息成功！");
                         loadEmployees();
                     } else {
-                        showErrorMessage("新增失败，请重试！");
+                        showErrorMessage("新增失败，未影响任何记录。请重试。");
                     }
-                } catch (Exception e) {
-                    showErrorMessage("新增失败: " + e.getMessage());
+                } catch (DataAccessException e) {
+                    LOGGER.log(Level.SEVERE, "新增职工失败，姓名: " + employee.getName(), e);
+                    showDataAccessError("新增失败", e);
                 }
             }
         }
@@ -627,13 +660,15 @@ public class EmployeeManagementUI extends JFrame {
             if (updatedEmployee != null) {
                 try {
                     if (employeeDAO.update(updatedEmployee)) {
+                        LOGGER.info("更新职工成功，ID: " + updatedEmployee.getId());
                         showSuccessMessage("修改职工信息成功！");
                         loadEmployees();
                     } else {
-                        showErrorMessage("修改失败，请重试！");
+                        showErrorMessage("修改失败，未影响任何记录。该记录可能已被删除。");
                     }
-                } catch (Exception e) {
-                    showErrorMessage("修改失败: " + e.getMessage());
+                } catch (DataAccessException e) {
+                    LOGGER.log(Level.SEVERE, "更新职工失败，ID: " + updatedEmployee.getId(), e);
+                    showDataAccessError("修改失败", e);
                 }
             }
         }
@@ -662,15 +697,32 @@ public class EmployeeManagementUI extends JFrame {
         if (confirm == JOptionPane.YES_OPTION) {
             try {
                 if (employeeDAO.delete(employee.getId())) {
+                    LOGGER.info("删除职工成功，ID: " + employee.getId() + "，姓名: " + employee.getName());
                     showSuccessMessage("删除职工信息成功！");
                     loadEmployees();
                 } else {
-                    showErrorMessage("删除失败，请重试！");
+                    showErrorMessage("删除失败，未影响任何记录。该记录可能已被删除。");
                 }
-            } catch (Exception e) {
-                showErrorMessage("删除失败: " + e.getMessage());
+            } catch (DataAccessException e) {
+                LOGGER.log(Level.SEVERE, "删除职工失败，ID: " + employee.getId(), e);
+                showDataAccessError("删除失败", e);
             }
         }
+    }
+
+    private void showDataAccessError(String title, DataAccessException e) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("<html><div style='padding:5px;font-size:13px;'>");
+        sb.append("<b>").append(title).append("</b><br><br>");
+        sb.append("错误信息: ").append(e.getMessage()).append("<br>");
+        if (e.getCause() != null) {
+            sb.append("<span style='color:#999;font-size:11px;'>");
+            sb.append("详细原因: ").append(e.getCause().getClass().getSimpleName());
+            sb.append("</span>");
+        }
+        sb.append("</div></html>");
+
+        JOptionPane.showMessageDialog(this, sb.toString(), "数据访问错误", JOptionPane.ERROR_MESSAGE);
     }
 
     private String rgbToHex(Color color) {
@@ -703,14 +755,6 @@ public class EmployeeManagementUI extends JFrame {
             EmployeeManagementUI ui = new EmployeeManagementUI();
             ui.setVisible(true);
         });
-    }
-
-    @Override
-    public void dispose() {
-        if (connection != null) {
-            DBUtil.closeConnection(connection);
-        }
-        super.dispose();
     }
 
     private class EmployeeDialog extends JDialog {
