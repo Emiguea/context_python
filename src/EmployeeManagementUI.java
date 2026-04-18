@@ -1,6 +1,8 @@
 import javax.swing.*;
+import javax.swing.border.Border;
 import javax.swing.border.EmptyBorder;
-import javax.swing.border.TitledBorder;
+import javax.swing.border.LineBorder;
+import javax.swing.table.*;
 import java.awt.*;
 import java.awt.event.*;
 import java.sql.Connection;
@@ -25,6 +27,7 @@ public class EmployeeManagementUI extends JFrame {
     private JButton clearSearchButton;
     private JComboBox<String> sortFieldCombo;
     private JComboBox<String> sortOrderCombo;
+    private JLabel statusLabel;
 
     private EmployeeDAO employeeDAO;
     private Connection connection;
@@ -32,6 +35,14 @@ public class EmployeeManagementUI extends JFrame {
     private static final String[] GENDER_OPTIONS = {"", "男", "女"};
     private static final String[] EDUCATION_OPTIONS = {"", "初中", "高中", "中专", "大专", "本科", "硕士", "博士"};
     private static final String[] SORT_FIELDS = {"name", "id", "gender", "birthDate", "education", "position", "address", "phone"};
+
+    private static final Color PRIMARY_COLOR = new Color(51, 122, 183);
+    private static final Color SECONDARY_COLOR = new Color(67, 142, 219);
+    private static final Color HEADER_BG = new Color(245, 245, 245);
+    private static final Color BORDER_COLOR = new Color(217, 217, 217);
+    private static final Color TOOLBAR_BG = new Color(248, 248, 248);
+    private static final Color ROW_HOVER = new Color(232, 245, 255);
+    private static final Color SELECTED_ROW = new Color(217, 239, 252);
 
     public EmployeeManagementUI() {
         initializeDatabase();
@@ -53,77 +64,125 @@ public class EmployeeManagementUI extends JFrame {
 
     private void setupUI() {
         setTitle("职工管理系统");
-        setSize(1000, 650);
+        setMinimumSize(new Dimension(900, 600));
+        setSize(1200, 700);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
-        setLayout(new BorderLayout(10, 10));
 
-        JPanel topPanel = createTopPanel();
-        JPanel centerPanel = createCenterPanel();
-        JPanel bottomPanel = createBottomPanel();
+        try {
+            UIManager.setLookAndFeel("javax.swing.plaf.nimbus.NimbusLookAndFeel");
+        } catch (Exception e) {
+            try {
+                UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
+            } catch (Exception ex) {
+                ex.printStackTrace();
+            }
+        }
 
-        add(topPanel, BorderLayout.NORTH);
-        add(centerPanel, BorderLayout.CENTER);
-        add(bottomPanel, BorderLayout.SOUTH);
+        setLayout(new BorderLayout(0, 0));
+        getContentPane().setBackground(HEADER_BG);
+
+        JPanel headerPanel = createHeaderPanel();
+        JPanel searchPanel = createSearchPanel();
+        JPanel contentPanel = createContentPanel();
+        JPanel footerPanel = createFooterPanel();
+
+        add(headerPanel, BorderLayout.NORTH);
+        add(searchPanel, BorderLayout.CENTER);
+        add(contentPanel, BorderLayout.CENTER);
+        add(footerPanel, BorderLayout.SOUTH);
+
+        ComponentAdapter resizeAdapter = new ComponentAdapter() {
+            @Override
+            public void componentResized(ComponentEvent e) {
+                adjustColumnWidths();
+            }
+        };
+        addComponentListener(resizeAdapter);
     }
 
-    private JPanel createTopPanel() {
-        JPanel panel = new JPanel();
-        panel.setBorder(new TitledBorder("查询条件"));
-        panel.setLayout(new FlowLayout(FlowLayout.LEFT, 10, 10));
+    private JPanel createHeaderPanel() {
+        JPanel panel = new JPanel(new BorderLayout());
+        panel.setBackground(PRIMARY_COLOR);
+        panel.setBorder(new EmptyBorder(15, 20, 15, 20));
 
-        JLabel nameLabel = new JLabel("姓名:");
-        searchNameField = new JTextField(10);
+        JLabel titleLabel = new JLabel("职工信息管理系统");
+        titleLabel.setFont(new Font("Microsoft YaHei", Font.BOLD, 22));
+        titleLabel.setForeground(Color.WHITE);
+        panel.add(titleLabel, BorderLayout.WEST);
 
-        JLabel genderLabel = new JLabel("性别:");
-        searchGenderCombo = new JComboBox<>(GENDER_OPTIONS);
-
-        JLabel educationLabel = new JLabel("学历:");
-        searchEducationCombo = new JComboBox<>(EDUCATION_OPTIONS);
-
-        JLabel positionLabel = new JLabel("职务:");
-        searchPositionField = new JTextField(10);
-
-        searchButton = new JButton("查询");
-        clearSearchButton = new JButton("清空");
-
-        searchButton.addActionListener(e -> performSearch());
-        clearSearchButton.addActionListener(e -> clearSearch());
-
-        panel.add(nameLabel);
-        panel.add(searchNameField);
-        panel.add(genderLabel);
-        panel.add(searchGenderCombo);
-        panel.add(educationLabel);
-        panel.add(searchEducationCombo);
-        panel.add(positionLabel);
-        panel.add(searchPositionField);
-        panel.add(searchButton);
-        panel.add(clearSearchButton);
+        JLabel subtitleLabel = new JLabel("Employee Management System");
+        subtitleLabel.setFont(new Font("Arial", Font.PLAIN, 12));
+        subtitleLabel.setForeground(new Color(200, 220, 240));
+        panel.add(subtitleLabel, BorderLayout.EAST);
 
         return panel;
     }
 
-    private JPanel createCenterPanel() {
+    private JPanel createSearchPanel() {
+        JPanel panel = new JPanel();
+        panel.setBackground(TOOLBAR_BG);
+        panel.setBorder(new EmptyBorder(12, 20, 12, 20));
+        panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
+
+        JPanel titleBar = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        titleBar.setBackground(TOOLBAR_BG);
+        JLabel searchTitle = new JLabel("条件查询");
+        searchTitle.setFont(new Font("Microsoft YaHei", Font.BOLD, 13));
+        searchTitle.setForeground(PRIMARY_COLOR);
+        titleBar.add(searchTitle);
+
+        JPanel fieldsPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 8));
+        fieldsPanel.setBackground(TOOLBAR_BG);
+
+        JLabel nameLabel = createFieldLabel("姓  名");
+        searchNameField = createSearchField(10);
+
+        JLabel genderLabel = createFieldLabel("性  别");
+        searchGenderCombo = createStyledComboBox(GENDER_OPTIONS);
+
+        JLabel educationLabel = createFieldLabel("学  历");
+        searchEducationCombo = createStyledComboBox(EDUCATION_OPTIONS);
+
+        JLabel positionLabel = createFieldLabel("职  务");
+        searchPositionField = createSearchField(12);
+
+        searchButton = createActionButton("查 询", PRIMARY_COLOR);
+        clearSearchButton = createActionButton("清 空", new Color(108, 117, 125));
+
+        searchButton.addActionListener(e -> performSearch());
+        clearSearchButton.addActionListener(e -> clearSearch());
+
+        fieldsPanel.add(nameLabel);
+        fieldsPanel.add(searchNameField);
+        fieldsPanel.add(genderLabel);
+        fieldsPanel.add(searchGenderCombo);
+        fieldsPanel.add(educationLabel);
+        fieldsPanel.add(searchEducationCombo);
+        fieldsPanel.add(positionLabel);
+        fieldsPanel.add(searchPositionField);
+        fieldsPanel.add(Box.createHorizontalStrut(10));
+        fieldsPanel.add(searchButton);
+        fieldsPanel.add(Box.createHorizontalStrut(5));
+        fieldsPanel.add(clearSearchButton);
+
+        panel.add(titleBar);
+        panel.add(fieldsPanel);
+
+        return panel;
+    }
+
+    private JPanel createContentPanel() {
         JPanel panel = new JPanel(new BorderLayout());
+        panel.setBorder(new EmptyBorder(0, 20, 0, 20));
+        panel.setBackground(Color.WHITE);
 
         tableModel = new EmployeeTableModel(null);
-        table = new JTable(tableModel);
-        table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        table.setRowHeight(25);
-        table.getTableHeader().setReorderingAllowed(false);
-
-        table.getColumnModel().getColumn(0).setPreferredWidth(50);
-        table.getColumnModel().getColumn(1).setPreferredWidth(80);
-        table.getColumnModel().getColumn(2).setPreferredWidth(50);
-        table.getColumnModel().getColumn(3).setPreferredWidth(100);
-        table.getColumnModel().getColumn(4).setPreferredWidth(60);
-        table.getColumnModel().getColumn(5).setPreferredWidth(80);
-        table.getColumnModel().getColumn(6).setPreferredWidth(150);
-        table.getColumnModel().getColumn(7).setPreferredWidth(120);
+        table = createStyledTable();
 
         JScrollPane scrollPane = new JScrollPane(table);
-        panel.add(scrollPane, BorderLayout.CENTER);
+        scrollPane.setBorder(new LineBorder(BORDER_COLOR));
+        scrollPane.getViewport().setBackground(Color.WHITE);
 
         table.addMouseListener(new MouseAdapter() {
             @Override
@@ -137,60 +196,212 @@ public class EmployeeManagementUI extends JFrame {
             }
         });
 
+        panel.add(scrollPane, BorderLayout.CENTER);
+
         return panel;
     }
 
-    private JPanel createBottomPanel() {
+    private JPanel createFooterPanel() {
         JPanel panel = new JPanel(new BorderLayout());
+        panel.setBackground(TOOLBAR_BG);
+        panel.setBorder(new EmptyBorder(10, 20, 10, 20));
 
-        JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        addButton = new JButton("新增");
-        editButton = new JButton("修改");
-        deleteButton = new JButton("删除");
-        refreshButton = new JButton("刷新");
+        JPanel leftPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 5, 0));
+        leftPanel.setBackground(TOOLBAR_BG);
+
+        addButton = createActionButton("新 增", new Color(40, 167, 69));
+        editButton = createActionButton("修 改", PRIMARY_COLOR);
+        deleteButton = createActionButton("删 除", new Color(220, 53, 69));
+        refreshButton = createActionButton("刷 新", new Color(108, 117, 125));
+
+        Dimension btnSize = new Dimension(90, 32);
+        addButton.setPreferredSize(btnSize);
+        editButton.setPreferredSize(btnSize);
+        deleteButton.setPreferredSize(btnSize);
+        refreshButton.setPreferredSize(btnSize);
 
         addButton.addActionListener(e -> addEmployee());
         editButton.addActionListener(e -> editEmployee());
         deleteButton.addActionListener(e -> deleteEmployee());
         refreshButton.addActionListener(e -> loadEmployees());
 
-        buttonPanel.add(addButton);
-        buttonPanel.add(editButton);
-        buttonPanel.add(deleteButton);
-        buttonPanel.add(refreshButton);
+        leftPanel.add(addButton);
+        leftPanel.add(editButton);
+        leftPanel.add(deleteButton);
+        leftPanel.add(refreshButton);
 
-        JPanel sortPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        JPanel rightPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        rightPanel.setBackground(TOOLBAR_BG);
 
-        JLabel sortFieldLabel = new JLabel("排序字段:");
-        sortFieldCombo = new JComboBox<>(SORT_FIELDS);
-        sortFieldCombo.setSelectedItem("name");
+        JLabel sortFieldLabel = createFieldLabel("排序字段");
+        sortFieldCombo = createStyledComboBox(SORT_FIELDS);
+        sortFieldCombo.setPreferredSize(new Dimension(90, 28));
 
-        JLabel sortOrderLabel = new JLabel("排序方式:");
-        sortOrderCombo = new JComboBox<>(new String[]{"升序", "降序"});
-        sortOrderCombo.setSelectedItem("升序");
+        JLabel sortOrderLabel = createFieldLabel("排序方式");
+        sortOrderCombo = createStyledComboBox(new String[]{"升序", "降序"});
+        sortOrderCombo.setPreferredSize(new Dimension(70, 28));
 
-        JButton sortButton = new JButton("排序");
+        JButton sortButton = createActionButton("排 序", PRIMARY_COLOR);
+        sortButton.setPreferredSize(new Dimension(75, 28));
 
         sortButton.addActionListener(e -> performSort());
-        sortFieldCombo.addActionListener(e -> performSort());
-        sortOrderCombo.addActionListener(e -> performSort());
 
-        sortPanel.add(sortFieldLabel);
-        sortPanel.add(sortFieldCombo);
-        sortPanel.add(sortOrderLabel);
-        sortPanel.add(sortOrderCombo);
-        sortPanel.add(sortButton);
+        rightPanel.add(sortFieldLabel);
+        rightPanel.add(sortFieldCombo);
+        rightPanel.add(sortOrderLabel);
+        rightPanel.add(sortOrderCombo);
+        rightPanel.add(sortButton);
 
-        panel.add(buttonPanel, BorderLayout.WEST);
-        panel.add(sortPanel, BorderLayout.EAST);
+        statusLabel = new JLabel("就绪");
+        statusLabel.setFont(new Font("Microsoft YaHei", Font.PLAIN, 12));
+        statusLabel.setForeground(new Color(100, 100, 100));
+
+        panel.add(leftPanel, BorderLayout.WEST);
+        panel.add(rightPanel, BorderLayout.EAST);
+        panel.add(statusLabel, BorderLayout.SOUTH);
 
         return panel;
+    }
+
+    private JTable createStyledTable() {
+        JTable table = new JTable(tableModel) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                super.paintComponent(g);
+            }
+        };
+
+        table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        table.setRowHeight(32);
+        table.setFont(new Font("Microsoft YaHei", Font.PLAIN, 13));
+        table.setGridColor(BORDER_COLOR);
+        table.setShowVerticalLines(true);
+        table.setShowHorizontalLines(true);
+        table.setIntercellSpacing(new Dimension(1, 1));
+        table.getTableHeader().setReorderingAllowed(false);
+        table.getTableHeader().setPreferredSize(new Dimension(0, 38));
+        table.getTableHeader().setFont(new Font("Microsoft YaHei", Font.BOLD, 13));
+        table.getTableHeader().setBackground(HEADER_BG);
+        table.getTableHeader().setForeground(new Color(51, 51, 51));
+        table.getTableHeader().setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, BORDER_COLOR));
+
+        table.setSelectionBackground(SELECTED_ROW);
+        table.setSelectionForeground(new Color(51, 51, 51));
+
+        table.addMouseMotionListener(new MouseAdapter() {
+            private int hoverRow = -1;
+
+            @Override
+            public void mouseMoved(MouseEvent e) {
+                int row = table.rowAtPoint(e.getPoint());
+                if (row != hoverRow) {
+                    hoverRow = row;
+                    table.repaint();
+                }
+            }
+        });
+
+        DefaultTableCellRenderer cellRenderer = new DefaultTableCellRenderer() {
+            @Override
+            public Component getTableCellRendererComponent(JTable table, Object value,
+                                                         boolean isSelected, boolean hasFocus, int row, int column) {
+                Component c = super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
+                if (!isSelected) {
+                    if (row % 2 == 0) {
+                        c.setBackground(Color.WHITE);
+                    } else {
+                        c.setBackground(new Color(250, 250, 250));
+                    }
+                }
+                setBorder(BorderFactory.createEmptyBorder(0, 8, 0, 8));
+                setHorizontalAlignment(SwingConstants.CENTER);
+                return c;
+            }
+        };
+
+        for (int i = 0; i < table.getColumnCount(); i++) {
+            table.getColumnModel().getColumn(i).setCellRenderer(cellRenderer);
+        }
+
+        adjustColumnWidths();
+
+        return table;
+    }
+
+    private void adjustColumnWidths() {
+        if (table == null) return;
+
+        int tableWidth = table.getParent() instanceof JViewport
+            ? ((JViewport) table.getParent()).getWidth()
+            : table.getWidth();
+
+        if (tableWidth <= 0) return;
+
+        double[] columnWeights = {0.05, 0.10, 0.06, 0.12, 0.08, 0.10, 0.25, 0.14};
+        TableColumnModel columnModel = table.getColumnModel();
+
+        for (int i = 0; i < columnWeights.length && i < columnModel.getColumnCount(); i++) {
+            columnModel.getColumn(i).setPreferredWidth((int)(tableWidth * columnWeights[i]));
+        }
+    }
+
+    private JLabel createFieldLabel(String text) {
+        JLabel label = new JLabel(text);
+        label.setFont(new Font("Microsoft YaHei", Font.PLAIN, 13));
+        label.setForeground(new Color(51, 51, 51));
+        return label;
+    }
+
+    private JTextField createSearchField(int columns) {
+        JTextField field = new JTextField(columns);
+        field.setFont(new Font("Microsoft YaHei", Font.PLAIN, 13));
+        field.setBorder(BorderFactory.createCompoundBorder(
+            new LineBorder(BORDER_COLOR),
+            new EmptyBorder(4, 8, 4, 8)
+        ));
+        return field;
+    }
+
+    private JComboBox<String> createStyledComboBox(String[] items) {
+        JComboBox<String> combo = new JComboBox<>(items);
+        combo.setFont(new Font("Microsoft YaHei", Font.PLAIN, 13));
+        combo.setBackground(Color.WHITE);
+        combo.setBorder(BorderFactory.createCompoundBorder(
+            new LineBorder(BORDER_COLOR),
+            new EmptyBorder(2, 4, 2, 4)
+        ));
+        return combo;
+    }
+
+    private JButton createActionButton(String text, Color bgColor) {
+        JButton button = new JButton(text);
+        button.setFont(new Font("Microsoft YaHei", Font.BOLD, 13));
+        button.setForeground(Color.WHITE);
+        button.setBackground(bgColor);
+        button.setFocusPainted(false);
+        button.setBorderPainted(false);
+        button.setCursor(new Cursor(Cursor.HAND_CURSOR));
+
+        button.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseEntered(MouseEvent e) {
+                button.setBackground(bgColor.darker());
+            }
+
+            @Override
+            public void mouseExited(MouseEvent e) {
+                button.setBackground(bgColor);
+            }
+        });
+
+        return button;
     }
 
     private void loadEmployees() {
         try {
             List<Employee> employees = employeeDAO.findAllSortedByName();
             tableModel.setEmployees(employees);
+            statusLabel.setText("共 " + employees.size() + " 条记录");
         } catch (Exception e) {
             JOptionPane.showMessageDialog(this, "加载数据失败: " + e.getMessage(), "错误", JOptionPane.ERROR_MESSAGE);
         }
@@ -211,6 +422,7 @@ public class EmployeeManagementUI extends JFrame {
         try {
             List<Employee> employees = employeeDAO.search(name, gender, education, position);
             tableModel.setEmployees(employees);
+            statusLabel.setText("查询到 " + employees.size() + " 条记录");
         } catch (Exception e) {
             JOptionPane.showMessageDialog(this, "查询失败: " + e.getMessage(), "错误", JOptionPane.ERROR_MESSAGE);
         }
@@ -231,6 +443,7 @@ public class EmployeeManagementUI extends JFrame {
         try {
             List<Employee> employees = employeeDAO.findAllSorted(field, ascending);
             tableModel.setEmployees(employees);
+            statusLabel.setText("排序完成，共 " + employees.size() + " 条记录");
         } catch (Exception e) {
             JOptionPane.showMessageDialog(this, "排序失败: " + e.getMessage(), "错误", JOptionPane.ERROR_MESSAGE);
         }
@@ -323,12 +536,6 @@ public class EmployeeManagementUI extends JFrame {
     }
 
     public static void main(String[] args) {
-        try {
-            UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
-
         SwingUtilities.invokeLater(() -> {
             EmployeeManagementUI ui = new EmployeeManagementUI();
             ui.setVisible(true);
@@ -371,80 +578,122 @@ public class EmployeeManagementUI extends JFrame {
         }
 
         private void initComponents() {
-            setSize(450, 400);
-            setLayout(new BorderLayout(10, 10));
+            setSize(480, 450);
+            setLayout(new BorderLayout(0, 0));
+            getContentPane().setBackground(Color.WHITE);
 
-            JPanel formPanel = new JPanel(new GridBagLayout());
-            formPanel.setBorder(new EmptyBorder(10, 10, 10, 10));
+            JPanel headerPanel = new JPanel(new BorderLayout());
+            headerPanel.setBackground(PRIMARY_COLOR);
+            headerPanel.setBorder(new EmptyBorder(12, 15, 12, 15));
+
+            JLabel titleLabel = new JLabel(employee == null ? "新增职工信息" : "修改职工信息");
+            titleLabel.setFont(new Font("Microsoft YaHei", Font.BOLD, 16));
+            titleLabel.setForeground(Color.WHITE);
+            headerPanel.add(titleLabel, BorderLayout.WEST);
+
+            JPanel formPanel = new JPanel();
+            formPanel.setBackground(Color.WHITE);
+            formPanel.setBorder(new EmptyBorder(20, 30, 20, 30));
+            formPanel.setLayout(new GridBagLayout());
+
             GridBagConstraints gbc = new GridBagConstraints();
-            gbc.insets = new Insets(5, 5, 5, 5);
-            gbc.anchor = GridBagConstraints.WEST;
+            gbc.fill = GridBagConstraints.HORIZONTAL;
+            gbc.insets = new Insets(8, 5, 8, 5);
 
-            nameField = new JTextField(15);
-            genderCombo = new JComboBox<>(new String[]{"男", "女"});
-            birthDateField = new JTextField(15);
-            educationCombo = new JComboBox<>(EDUCATION_OPTIONS);
-            positionField = new JTextField(15);
-            addressField = new JTextField(15);
-            phoneField = new JTextField(15);
+            nameField = createDialogField();
+            genderCombo = createStyledComboBox(new String[]{"男", "女"});
+            birthDateField = createDialogField();
+            educationCombo = createStyledComboBox(EDUCATION_OPTIONS);
+            positionField = createDialogField();
+            addressField = createDialogField();
+            phoneField = createDialogField();
 
             gbc.gridx = 0;
             gbc.gridy = 0;
-            formPanel.add(new JLabel("姓名:"), gbc);
+            gbc.weightx = 0.3;
+            formPanel.add(createFieldLabel("姓  名"), gbc);
             gbc.gridx = 1;
+            gbc.weightx = 0.7;
             formPanel.add(nameField, gbc);
 
             gbc.gridx = 0;
             gbc.gridy = 1;
-            formPanel.add(new JLabel("性别:"), gbc);
+            gbc.weightx = 0.3;
+            formPanel.add(createFieldLabel("性  别"), gbc);
             gbc.gridx = 1;
+            gbc.weightx = 0.7;
             formPanel.add(genderCombo, gbc);
 
             gbc.gridx = 0;
             gbc.gridy = 2;
-            formPanel.add(new JLabel("出生日期:"), gbc);
+            gbc.weightx = 0.3;
+            formPanel.add(createFieldLabel("出生日期"), gbc);
             gbc.gridx = 1;
+            gbc.weightx = 0.7;
             formPanel.add(birthDateField, gbc);
 
+            JPanel dateHintPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+            dateHintPanel.setBackground(Color.WHITE);
             JLabel dateHint = new JLabel("格式: yyyy-MM-dd");
-            dateHint.setFont(new Font("宋体", Font.ITALIC, 10));
+            dateHint.setFont(new Font("Arial", Font.ITALIC, 11));
+            dateHint.setForeground(new Color(150, 150, 150));
+            dateHintPanel.add(dateHint);
             gbc.gridx = 2;
-            gbc.gridy = 2;
-            formPanel.add(dateHint, gbc);
+            gbc.weightx = 0.3;
+            formPanel.add(dateHintPanel, gbc);
 
             gbc.gridx = 0;
             gbc.gridy = 3;
-            formPanel.add(new JLabel("学历:"), gbc);
+            gbc.weightx = 0.3;
+            formPanel.add(createFieldLabel("学  历"), gbc);
             gbc.gridx = 1;
+            gbc.weightx = 0.7;
             formPanel.add(educationCombo, gbc);
 
             gbc.gridx = 0;
             gbc.gridy = 4;
-            formPanel.add(new JLabel("职务:"), gbc);
+            gbc.weightx = 0.3;
+            formPanel.add(createFieldLabel("职  务"), gbc);
             gbc.gridx = 1;
+            gbc.weightx = 0.7;
             formPanel.add(positionField, gbc);
 
             gbc.gridx = 0;
             gbc.gridy = 5;
-            formPanel.add(new JLabel("住址:"), gbc);
+            gbc.weightx = 0.3;
+            formPanel.add(createFieldLabel("住  址"), gbc);
             gbc.gridx = 1;
+            gbc.weightx = 0.7;
             formPanel.add(addressField, gbc);
 
             gbc.gridx = 0;
             gbc.gridy = 6;
-            formPanel.add(new JLabel("电话:"), gbc);
+            gbc.weightx = 0.3;
+            formPanel.add(createFieldLabel("电  话"), gbc);
             gbc.gridx = 1;
+            gbc.weightx = 0.7;
             formPanel.add(phoneField, gbc);
 
+            JPanel phoneHintPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+            phoneHintPanel.setBackground(Color.WHITE);
             JLabel phoneHint = new JLabel("手机或固话");
-            phoneHint.setFont(new Font("宋体", Font.ITALIC, 10));
+            phoneHint.setFont(new Font("Arial", Font.ITALIC, 11));
+            phoneHint.setForeground(new Color(150, 150, 150));
+            phoneHintPanel.add(phoneHint);
             gbc.gridx = 2;
-            gbc.gridy = 6;
-            formPanel.add(phoneHint, gbc);
+            gbc.weightx = 0.3;
+            formPanel.add(phoneHintPanel, gbc);
 
-            JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-            confirmButton = new JButton("确定");
-            cancelButton = new JButton("取消");
+            JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 10));
+            buttonPanel.setBackground(HEADER_BG);
+            buttonPanel.setBorder(new EmptyBorder(10, 20, 10, 20));
+
+            confirmButton = createActionButton("确  定", PRIMARY_COLOR);
+            cancelButton = createActionButton("取  消", new Color(108, 117, 125));
+
+            Dimension btnSize = new Dimension(100, 35);
+            confirmButton.setPreferredSize(btnSize);
+            cancelButton.setPreferredSize(btnSize);
 
             confirmButton.addActionListener(e -> {
                 if (validateInput()) {
@@ -459,8 +708,19 @@ public class EmployeeManagementUI extends JFrame {
             buttonPanel.add(confirmButton);
             buttonPanel.add(cancelButton);
 
+            add(headerPanel, BorderLayout.NORTH);
             add(formPanel, BorderLayout.CENTER);
             add(buttonPanel, BorderLayout.SOUTH);
+        }
+
+        private JTextField createDialogField() {
+            JTextField field = new JTextField();
+            field.setFont(new Font("Microsoft YaHei", Font.PLAIN, 13));
+            field.setBorder(BorderFactory.createCompoundBorder(
+                new LineBorder(BORDER_COLOR),
+                new EmptyBorder(6, 10, 6, 10)
+            ));
+            return field;
         }
 
         private void populateFields() {
