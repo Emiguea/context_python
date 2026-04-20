@@ -42,12 +42,12 @@ public class EmployeeDAO {
                         employee.setId(generatedKeys.getInt(1));
                     }
                 }
-                LOGGER.info("新增职工成功，ID: " + employee.getId() + "，姓名: " + employee.getName());
+                LOGGER.info("新增职工成功，ID: " + employee.getId());
                 return true;
             }
             return false;
         } catch (SQLException e) {
-            LOGGER.log(Level.SEVERE, "新增职工失败，姓名: " + employee.getName(), e);
+            LOGGER.log(Level.SEVERE, "新增职工失败", e);
             throw new DataAccessException("新增职工信息失败: " + e.getMessage(), e);
         }
     }
@@ -177,10 +177,10 @@ public class EmployeeDAO {
                     employees.add(extractFromResultSet(rs));
                 }
             }
-            LOGGER.info("按姓名查询成功，共 " + employees.size() + " 条记录，关键词: " + keyword);
+            LOGGER.info("按姓名查询成功，共 " + employees.size() + " 条记录");
             return employees;
         } catch (SQLException e) {
-            LOGGER.log(Level.SEVERE, "按姓名查询失败，关键词: " + keyword, e);
+            LOGGER.log(Level.SEVERE, "按姓名查询失败", e);
             throw new DataAccessException("查询职工信息失败: " + e.getMessage(), e);
         }
     }
@@ -258,7 +258,7 @@ public class EmployeeDAO {
                 employee.setBirthDate(sdf.parse(birthDateStr));
             } catch (java.text.ParseException e) {
                 employee.setBirthDate(null);
-                LOGGER.log(Level.WARNING, "解析出生日期失败，值为: " + birthDateStr, e);
+                LOGGER.log(Level.WARNING, "解析出生日期失败，格式无效", e);
             }
         }
 

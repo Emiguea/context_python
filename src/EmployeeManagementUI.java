@@ -624,14 +624,14 @@ public class EmployeeManagementUI extends JFrame {
             if (employee != null) {
                 try {
                     if (employeeDAO.insert(employee)) {
-                        LOGGER.info("新增职工成功，ID: " + employee.getId() + "，姓名: " + employee.getName());
+                        LOGGER.info("新增职工成功，ID: " + employee.getId());
                         showSuccessMessage("新增职工信息成功！");
                         loadEmployees();
                     } else {
                         showErrorMessage("新增失败，未影响任何记录。请重试。");
                     }
                 } catch (DataAccessException e) {
-                    LOGGER.log(Level.SEVERE, "新增职工失败，姓名: " + employee.getName(), e);
+                    LOGGER.log(Level.SEVERE, "新增职工失败，ID: " + employee.getId(), e);
                     showDataAccessError("新增失败", e);
                 }
             }
@@ -697,7 +697,7 @@ public class EmployeeManagementUI extends JFrame {
         if (confirm == JOptionPane.YES_OPTION) {
             try {
                 if (employeeDAO.delete(employee.getId())) {
-                    LOGGER.info("删除职工成功，ID: " + employee.getId() + "，姓名: " + employee.getName());
+                    LOGGER.info("删除职工成功，ID: " + employee.getId());
                     showSuccessMessage("删除职工信息成功！");
                     loadEmployees();
                 } else {
