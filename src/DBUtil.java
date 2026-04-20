@@ -20,7 +20,7 @@ public class DBUtil {
         }
     }
 
-    public static String getDbFilePath() {
+    private static String getDbFilePath() {
         if (dbFilePath == null) {
             dbFilePath = System.getProperty("user.dir") + File.separator + DB_FILE_NAME;
         }
@@ -58,10 +58,6 @@ public class DBUtil {
         }
     }
 
-    public static void closeConnection(Connection conn) {
-        close(conn);
-    }
-
     public static void close(AutoCloseable... resources) {
         for (AutoCloseable resource : resources) {
             if (resource != null) {
@@ -70,19 +66,6 @@ public class DBUtil {
                 } catch (Exception e) {
                     LOGGER.log(Level.WARNING, "资源关闭时发生异常", e);
                 }
-            }
-        }
-    }
-
-    public static void rollback(Connection conn) {
-        if (conn != null) {
-            try {
-                if (!conn.getAutoCommit()) {
-                    conn.rollback();
-                    LOGGER.warning("事务已回滚");
-                }
-            } catch (SQLException e) {
-                LOGGER.log(Level.SEVERE, "事务回滚失败", e);
             }
         }
     }

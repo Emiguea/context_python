@@ -58,11 +58,6 @@ public class EmployeeTableModel extends AbstractTableModel {
         }
     }
 
-    @Override
-    public boolean isCellEditable(int rowIndex, int columnIndex) {
-        return false;
-    }
-
     public void setEmployees(List<Employee> employees) {
         this.employees = employees;
         fireTableDataChanged();
@@ -73,10 +68,5 @@ public class EmployeeTableModel extends AbstractTableModel {
             return null;
         }
         return employees.get(rowIndex);
-    }
-
-    public void clear() {
-        this.employees.clear();
-        fireTableDataChanged();
     }
 }

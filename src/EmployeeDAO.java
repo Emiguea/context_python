@@ -116,10 +116,6 @@ public class EmployeeDAO {
         }
     }
 
-    public List<Employee> findAll() throws DataAccessException {
-        return findAllSortedByName();
-    }
-
     public List<Employee> findAllSortedByName() throws DataAccessException {
         return findAllSortedInternal(FIELD_NAME, true);
     }

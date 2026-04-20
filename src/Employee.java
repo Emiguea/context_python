@@ -1,7 +1,7 @@
 import java.text.SimpleDateFormat;
 import java.util.Date;
 
-public class Employee implements Comparable<Employee> {
+public class Employee {
     private int id;
     private String name;
     private String gender;
@@ -14,18 +14,6 @@ public class Employee implements Comparable<Employee> {
     private static final SimpleDateFormat DATE_FORMAT = new SimpleDateFormat("yyyy-MM-dd");
 
     public Employee() {
-    }
-
-    public Employee(int id, String name, String gender, Date birthDate, String education,
-                    String position, String address, String phone) {
-        this.id = id;
-        this.name = name;
-        this.gender = gender;
-        this.birthDate = birthDate;
-        this.education = education;
-        this.position = position;
-        this.address = address;
-        this.phone = phone;
     }
 
     public int getId() {
@@ -94,27 +82,5 @@ public class Employee implements Comparable<Employee> {
 
     public String getBirthDateStr() {
         return birthDate != null ? DATE_FORMAT.format(birthDate) : "";
-    }
-
-    @Override
-    public int compareTo(Employee other) {
-        if (this.name == null && other.name == null) return 0;
-        if (this.name == null) return -1;
-        if (other.name == null) return 1;
-        return this.name.compareTo(other.name);
-    }
-
-    @Override
-    public String toString() {
-        return "Employee{" +
-                "id=" + id +
-                ", name='" + name + '\'' +
-                ", gender='" + gender + '\'' +
-                ", birthDate=" + birthDate +
-                ", education='" + education + '\'' +
-                ", position='" + position + '\'' +
-                ", address='" + address + '\'' +
-                ", phone='" + phone + '\'' +
-                '}';
     }
 }
